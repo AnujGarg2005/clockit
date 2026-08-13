@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>VANTA — Voice Command Console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void: #05060a;
+    --void-2: #0a0d16;
+    --panel: #0d111c;
+    --line: #1b2233;
+    --cyan: #4cf3ff;
+    --violet: #9d6bff;
+    --amber: #ffb84c;
+    --text: #e8edf7;
+    --muted: #6e7a8f;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 600px at 50% -10%, rgba(157,107,255,0.10), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 90% 100%, rgba(76,243,255,0.07), transparent 60%),
+      var(--void);
+    color:var(--text);
+    font-family:'Inter', sans-serif;
+    min-height:100vh;
+    overflow-x:hidden;
+    position:relative;
+  }
+  body::before{
+    content:'';
+    position:fixed; inset:0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+    background-size: 42px 42px;
+    pointer-events:none;
+    z-index:0;
+  }
+ 
+  header{
+    position:relative; z-index:2;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:22px 32px;
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex; align-items:center; gap:12px;}
+  .brand-mark{
+    width:30px; height:30px; border-radius:50%;
+    border:1.5px solid var(--cyan);
+    position:relative;
+    box-shadow:0 0 12px rgba(76,243,255,0.5);
+  }
+  .brand-mark::after{
+    content:''; position:absolute; inset:7px; border-radius:50%;
+    background:var(--cyan); box-shadow:0 0 8px var(--cyan);
+  }
+  .brand-name{
+    font-family:'Space Grotesk', sans-serif; font-weight:700;
+    font-size:20px; letter-spacing:0.12em;
+  }
+  .brand-sub{
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px; color:var(--muted);
+    letter-spacing:0.08em; margin-top:2px;
+  }
+  .status-strip{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted);
+    display:flex; gap:22px; align-items:center;
+  }
+  .status-dot{width:6px; height:6px; border-radius:50%; background:var(--muted); display:inline-block; margin-right:6px;}
+  .status-dot.live{background:var(--cyan); box-shadow:0 0 6px var(--cyan); animation:blink 1.6s infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.35;}}
+ 
+  main{
+    position:relative; z-index:2;
+    max-width:1180px; margin:0 auto;
+    padding:56px 32px 90px;
+  }
+ 
+  .console{
+    display:grid;
+    grid-template-columns: 1fr 360px;
+    gap:48px;
+    align-items:start;
+  }
+  @media (max-width: 900px){
+    .console{grid-template-columns:1fr;}
+  }
+ 
+  /* ORB */
+  .orb-wrap{
+    display:flex; flex-direction:column; align-items:center;
+    padding:20px 0 10px;
+  }
+  .orb-stage{
+    position:relative; width:280px; height:280px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .ring{
+    position:absolute; border-radius:50%;
+    border:1px solid rgba(76,243,255,0.16);
+  }
+  .ring1{width:100%; height:100%;}
+  .ring2{width:78%; height:78%; border-color:rgba(157,107,255,0.16);}
+  .ring3{width:56%; height:56%; border-color:rgba(76,243,255,0.22);}
+  .orb-stage.listening .ring1{animation:expand 1.8s ease-out infinite;}
+  .orb-stage.listening .ring2{animation:expand 1.8s ease-out infinite 0.3s;}
+  .orb-stage.listening .ring3{animation:expand 1.8s ease-out infinite 0.6s;}
+  @keyframes expand{
+    0%{transform:scale(0.9); opacity:0.9;}
+    100%{transform:scale(1.35); opacity:0;}
+  }
+  .orb{
+    width:132px; height:132px; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, #1c2740, #05060a 70%);
+    border:1px solid rgba(76,243,255,0.4);
+    box-shadow: 0 0 40px rgba(76,243,255,0.18), inset 0 0 30px rgba(157,107,255,0.15);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    transition: box-shadow 0.3s, transform 0.2s;
+    z-index:3;
+  }
+  .orb:hover{transform:scale(1.03);}
+  .orb.active{
+    box-shadow: 0 0 60px rgba(76,243,255,0.4), inset 0 0 40px rgba(76,243,255,0.25);
+    border-color:var(--cyan);
+  }
+  .bars{display:flex; align-items:center; gap:4px; height:36px;}
+  .bars span{
+    width:3px; background:var(--cyan); border-radius:2px; height:8px;
+    box-shadow:0 0 6px var(--cyan);
+    transition:height 0.12s ease;
+  }
+  .orb-caption{
+    margin-top:22px; font-family:'IBM Plex Mono', monospace; font-size:12px;
+    color:var(--muted); letter-spacing:0.08em; text-align:center; min-height:16px;
+  }
+  .orb-hint{
+    font-size:12px; color:var(--muted); margin-top:6px; text-align:center; max-width:320px;
+  }
+ 
+  .transcript{
+    margin-top:28px; width:100%; max-width:520px;
+    border:1px solid var(--line); border-radius:10px;
+    background:rgba(255,255,255,0.015);
+    padding:16px 18px; min-height:64px;
+    font-family:'IBM Plex Mono', monospace; font-size:13px; line-height:1.6;
+  }
+  .transcript .you{color:var(--cyan);}
+  .transcript .sys{color:var(--violet);}
+  .transcript .muted{color:var(--muted);}
+ 
+  .cmd-chips{
+    display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; max-width:540px; justify-content:center;
+  }
+  .chip{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted);
+    border:1px solid var(--line); padding:6px 12px; border-radius:20px;
+    cursor:pointer; transition:all 0.15s;
+    background:rgba(255,255,255,0.01);
+  }
+  .chip:hover{color:var(--cyan); border-color:rgba(76,243,255,0.4); background:rgba(76,243,255,0.05);}
+ 
+  /* DEVICE PANEL */
+  .devices{
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .devices-label{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted);
+    letter-spacing:0.1em; margin-bottom:2px; text-transform:uppercase;
+  }
+  .device{
+    border:1px solid var(--line); border-radius:10px;
+    background:var(--panel);
+    padding:14px 16px;
+    display:flex; align-items:center; gap:14px;
+    position:relative; overflow:hidden;
+    transition:border-color 0.3s;
+  }
+  .device.pulse{border-color:rgba(76,243,255,0.55);}
+  .device.pulse::before{
+    content:''; position:absolute; inset:0;
+    background:linear-gradient(90deg, transparent, rgba(76,243,255,0.10), transparent);
+    animation:sweep 0.9s ease-out;
+  }
+  @keyframes sweep{ from{transform:translateX(-100%);} to{transform:translateX(100%);} }
+  .dev-icon{
+    width:38px; height:38px; border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(255,255,255,0.03); border:1px solid var(--line);
+    font-size:17px; flex-shrink:0;
+  }
+  .dev-info{flex:1; min-width:0;}
+  .dev-name{font-size:13.5px; font-weight:500;}
+  .dev-state{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); margin-top:2px;
+  }
+  .dev-state.on{color:var(--cyan);}
+  .dev-toggle{
+    width:38px; height:20px; border-radius:12px; background:#161b28; border:1px solid var(--line);
+    position:relative; cursor:pointer; flex-shrink:0;
+  }
+  .dev-toggle::after{
+    content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%;
+    background:var(--muted); transition:all 0.2s;
+  }
+  .dev-toggle.on{border-color:rgba(76,243,255,0.5); background:rgba(76,243,255,0.08);}
+  .dev-toggle.on::after{left:18px; background:var(--cyan); box-shadow:0 0 6px var(--cyan);}
+ 
+  .notice{
+    margin-top:22px; border:1px solid var(--line); border-radius:10px;
+    padding:14px 16px; font-size:12px; color:var(--muted); line-height:1.6;
+    background:rgba(255,184,76,0.03); border-color:rgba(255,184,76,0.18);
+  }
+  .notice b{color:var(--amber); font-weight:600;}
+ 
+  footer{
+    text-align:center; padding:20px; font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px; color:var(--muted); border-top:1px solid var(--line); position:relative; z-index:2;
+  }
+ 
+  .unsupported{
+    display:none; margin-top:16px; padding:12px 16px; border-radius:8px;
+    background:rgba(255,184,76,0.08); border:1px solid rgba(255,184,76,0.3);
+    font-size:12px; color:var(--amber); max-width:480px; text-align:center;
+  }
+</style>
+</head>
+<body>
+ 
+<header>
+  <div class="brand">
+    <div class="brand-mark"></div>
+    <div>
+      <div class="brand-name">VANTA</div>
+      <div class="brand-sub">VOICE-ACTUATED NETWORK &amp; TERMINAL ARRAY</div>
+    </div>
+  </div>
+  <div class="status-strip">
+    <span><span class="status-dot live" id="statusDot"></span><span id="statusText">STANDBY</span></span>
+    <span id="clock">00:00:00</span>
+  </div>
+</header>
+ 
+<main>
+  <div class="console">
+    <div class="orb-wrap">
+      <div class="orb-stage" id="orbStage">
+        <div class="ring ring1"></div>
+        <div class="ring ring2"></div>
+        <div class="ring ring3"></div>
+        <div class="orb" id="orb">
+          <div class="bars" id="bars">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+      <div class="orb-caption" id="caption">TAP THE ORB OR SAY "HEY VANTA"</div>
+      <div class="orb-hint">Click once to arm the mic — it stays on. Say "hey vanta" before each command so ambient talk doesn't trigger anything.</div>
+ 
+      <div class="unsupported" id="unsupported">
+        Your browser doesn't expose the Web Speech API (Chrome or Edge on desktop/Android work best). You can still tap a command chip below to see VANTA respond.
+      </div>
+      <div class="notice" style="max-width:520px; margin-top:14px;">
+        <b>If the mic doesn\u2019t arm —</b> you're likely viewing this inside an embedded preview pane, which browsers often deny microphone access to. Download the file and open it directly in a Chrome/Edge tab (or click "Open in browser" if your viewer offers it) for voice input to work. The command chips above always work regardless.
+      </div>
+ 
+      <div class="transcript" id="transcript">
+        <span class="muted">// awaiting input — console log will appear here</span>
+      </div>
+ 
+      <div class="cmd-chips">
+        <div class="chip" data-cmd="turn on the lights">"turn on the lights"</div>
+        <div class="chip" data-cmd="lock the front door">"lock the front door"</div>
+        <div class="chip" data-cmd="play music">"play music"</div>
+        <div class="chip" data-cmd="what's the weather">"what's the weather"</div>
+        <div class="chip" data-cmd="set thermostat to 21">"set thermostat to 21"</div>
+        <div class="chip" data-cmd="find my phone">"find my phone"</div>
+      </div>
+    </div>
+ 
+    <div class="devices">
+      <div class="devices-label">Linked Devices</div>
+ 
+      <div class="device" id="dev-phone">
+        <div class="dev-icon">📱</div>
+        <div class="dev-info">
+          <div class="dev-name">Phone</div>
+          <div class="dev-state">Idle</div>
+        </div>
+        <div class="dev-toggle"></div>
+      </div>
+ 
+      <div class="device" id="dev-lights">
+        <div class="dev-icon">💡</div>
+        <div class="dev-info">
+          <div class="dev-name">Living Room Lights</div>
+          <div class="dev-state">Off</div>
+        </div>
+        <div class="dev-toggle"></div>
+      </div>
+ 
+      <div class="device" id="dev-lock">
+        <div class="dev-icon">🔒</div>
+        <div class="dev-info">
+          <div class="dev-name">Front Door Lock</div>
+          <div class="dev-state">Locked</div>
+        </div>
+        <div class="dev-toggle on"></div>
+      </div>
+ 
+      <div class="device" id="dev-speaker">
+        <div class="dev-icon">🔊</div>
+        <div class="dev-info">
+          <div class="dev-name">Speaker</div>
+          <div class="dev-state">Silent</div>
+        </div>
+        <div class="dev-toggle"></div>
+      </div>
+ 
+      <div class="device" id="dev-thermo">
+        <div class="dev-icon">🌡️</div>
+        <div class="dev-info">
+          <div class="dev-name">Thermostat</div>
+          <div class="dev-state">23°C</div>
+        </div>
+        <div class="dev-toggle on"></div>
+      </div>
+ 
+      <div class="notice">
+        <b>Note on real device control —</b> a website can only run inside a browser tab, so it can't directly reach into your phone's OS or a smart-home hub on its own. This console demonstrates the voice-command layer. To make it control real devices, wire it to: a companion mobile app (push/Bluetooth), a smart-home bridge like Home Assistant / SmartThings / Google Home API, or Web Bluetooth for nearby BLE hardware — happy to help build any of those next.
+      </div>
+    </div>
+  </div>
+</main>
+ 
+<footer>VANTA CONSOLE v0.1 — LOCAL SESSION — NO DATA LEAVES THIS TAB</footer>
+ 
+<script>
+(function(){
+  const orb = document.getElementById('orb');
+  const orbStage = document.getElementById('orbStage');
+  const caption = document.getElementById('caption');
+  const transcript = document.getElementById('transcript');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const bars = document.querySelectorAll('#bars span');
+  const unsupported = document.getElementById('unsupported');
+ 
+  function clock(){
+    const d = new Date();
+    document.getElementById('clock').textContent = d.toLocaleTimeString('en-GB');
+  }
+  clock(); setInterval(clock, 1000);
+ 
+  function log(who, text){
+    const line = document.createElement('div');
+    line.innerHTML = (who === 'you' ? '<span class="you">YOU ›</span> ' : '<span class="sys">VANTA ›</span> ') + text;
+    if(transcript.firstChild && transcript.firstChild.classList && transcript.firstChild.classList.contains('muted')){
+      transcript.innerHTML = '';
+    }
+    transcript.appendChild(line);
+    transcript.scrollTop = transcript.scrollHeight;
+  }
+ 
+  function animateBars(active){
+    bars.forEach(b=>{
+      if(active){
+        b.style.height = (6 + Math.random()*30) + 'px';
+      } else {
+        b.style.height = '8px';
+      }
+    });
+  }
+  let barInterval = null;
+ 
+  function setListening(on){
+    orbStage.classList.toggle('listening', on);
+    orb.classList.toggle('active', on);
+    statusDot.classList.toggle('live', on);
+    statusText.textContent = on ? 'LISTENING' : 'STANDBY';
+    caption.textContent = on ? 'LISTENING… SPEAK NOW' : 'TAP THE ORB OR SAY "HEY VANTA"';
+    if(on){
+      barInterval = setInterval(()=>animateBars(true), 110);
+    } else {
+      clearInterval(barInterval);
+      animateBars(false);
+    }
+  }
+ 
+  const devices = {
+    lights: {el: document.getElementById('dev-lights'), on:false, onLabel:'On', offLabel:'Off'},
+    lock:   {el: document.getElementById('dev-lock'), on:true, onLabel:'Locked', offLabel:'Unlocked'},
+    speaker:{el: document.getElementById('dev-speaker'), on:false, onLabel:'Playing', offLabel:'Silent'},
+    phone:  {el: document.getElementById('dev-phone'), on:false, onLabel:'Ringing', offLabel:'Idle'},
+    thermo: {el: document.getElementById('dev-thermo'), on:true, onLabel:'23°C', offLabel:'23°C'}
+  };
+ 
+  function pulseDevice(key, forceOn, label){
+    const d = devices[key];
+    if(!d) return;
+    if(typeof forceOn === 'boolean') d.on = forceOn;
+    const toggle = d.el.querySelector('.dev-toggle');
+    const state = d.el.querySelector('.dev-state');
+    toggle.classList.toggle('on', d.on);
+    state.textContent = label || (d.on ? d.onLabel : d.offLabel);
+    state.classList.toggle('on', d.on);
+    d.el.classList.remove('pulse');
+    void d.el.offsetWidth;
+    d.el.classList.add('pulse');
+  }
+ 
+  function handleCommand(raw){
+    const cmd = raw.toLowerCase();
+    log('you', raw);
+ 
+    let reply = "I heard that, but I don't have a linked action for it yet.";
+ 
+    if(/light/.test(cmd)){
+      const turnOn = !/off/.test(cmd);
+      pulseDevice('lights', turnOn);
+      reply = turnOn ? 'Living room lights are on.' : 'Living room lights are off.';
+    } else if(/lock|unlock/.test(cmd)){
+      const lock = !/unlock/.test(cmd);
+      pulseDevice('lock', lock);
+      reply = lock ? 'Front door is locked.' : 'Front door is unlocked.';
+    } else if(/music|play|song/.test(cmd)){
+      pulseDevice('speaker', true);
+      reply = 'Playing your last queue on the speaker.';
+    } else if(/stop|pause|silence/.test(cmd)){
+      pulseDevice('speaker', false);
+      reply = 'Speaker paused.';
+    } else if(/weather/.test(cmd)){
+      reply = 'It\u2019s clear, 31°C outside — good evening for a walk.';
+    } else if(/thermostat|temperature|degree/.test(cmd)){
+      const match = cmd.match(/(\d{2})/);
+      const val = match ? match[1] + '°C' : '21°C';
+      pulseDevice('thermo', true, val);
+      reply = 'Thermostat set to ' + val + '.';
+    } else if(/find my phone|ring my phone|phone/.test(cmd)){
+      pulseDevice('phone', true);
+      reply = 'Ringing your phone at full volume.';
+      setTimeout(()=>pulseDevice('phone', false), 2500);
+    } else if(/time/.test(cmd)){
+      reply = 'It\u2019s ' + new Date().toLocaleTimeString('en-GB') + '.';
+    }
+ 
+    setTimeout(()=>log('sys', reply), 350);
+  }
+ 
+  // Chip triggers
+  document.querySelectorAll('.chip').forEach(chip=>{
+    chip.addEventListener('click', ()=>handleCommand(chip.dataset.cmd));
+  });
+ 
+  // Speech recognition — always-on session with "hey vanta" wake phrase
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let sessionActive = false;   // user has armed the mic
+  let restarting = false;      // guards against double-start races
+  const WAKE = /\bhey\s*vanta\b[,]?\s*/i;
+ 
+  function startRecognition(){
+    if(!SR || sessionActive) return;
+    sessionActive = true;
+    try{ recognition.start(); }
+    catch(err){ /* already started — ignore */ }
+  }
+ 
+  function stopRecognition(){
+    sessionActive = false;
+    if(recognition){ try{ recognition.stop(); }catch(err){} }
+    setListening(false);
+    caption.textContent = 'TAP THE ORB OR SAY "HEY VANTA"';
+  }
+ 
+  if(SR){
+    recognition = new SR();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+ 
+    recognition.onstart = ()=>{
+      restarting = false;
+      setListening(true);
+      caption.textContent = 'SESSION ARMED — SAY "HEY VANTA, …"';
+    };
+ 
+    recognition.onresult = (e)=>{
+      let interim = '';
+      for(let i = e.resultIndex; i < e.results.length; i++){
+        const transcript = e.results[i][0].transcript;
+        if(e.results[i].isFinal){
+          const lower = transcript.toLowerCase().trim();
+          if(WAKE.test(lower)){
+            const remainder = lower.replace(WAKE, '').trim();
+            if(remainder){
+              handleCommand(remainder);
+            } else {
+              log('sys', 'Yes? Go ahead.');
+            }
+          }
+          // final phrases without the wake word are ignored on purpose,
+          // so ambient conversation doesn't trigger actions
+        } else {
+          interim = transcript;
+        }
+      }
+      if(interim){
+        caption.textContent = '"' + interim + '"';
+      }
+    };
+ 
+    recognition.onerror = (e)=>{
+      if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){
+        sessionActive = false;
+        setListening(false);
+        log('sys', 'Microphone was blocked. If you\u2019re viewing this inside a preview pane, open the file directly in its own browser tab (download it, then open it) — embedded previews often withhold mic access. Otherwise check the site\u2019s permission icon in the address bar.');
+        caption.textContent = 'MIC BLOCKED — SEE LOG';
+        return;
+      }
+      if(e.error === 'audio-capture'){
+        sessionActive = false;
+        setListening(false);
+        log('sys', 'No microphone was found on this device.');
+        caption.textContent = 'NO MIC DETECTED';
+        return;
+      }
+      // 'no-speech', 'network', 'aborted' etc — let onend handle the restart
+    };
+ 
+    recognition.onend = ()=>{
+      setListening(false);
+      if(sessionActive && !restarting){
+        restarting = true;
+        setTimeout(()=>{
+          if(sessionActive){
+            try{ recognition.start(); }catch(err){ restarting = false; }
+          } else {
+            restarting = false;
+          }
+        }, 250);
+      }
+    };
+  } else {
+    unsupported.style.display = 'block';
+  }
+ 
+  orb.addEventListener('click', ()=>{
+    if(!SR){
+      caption.textContent = 'VOICE INPUT UNSUPPORTED HERE';
+      return;
+    }
+    if(sessionActive){
+      stopRecognition();
+    } else {
+      startRecognition();
+    }
+  });
+})();
+</script>
+ 
+</body>
+</html>
+ 
